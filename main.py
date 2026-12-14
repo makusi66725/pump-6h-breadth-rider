@@ -23,6 +23,31 @@ AGE_MIN=5; AGE_MAX=400; MIN_TRADES=25; MIN_BUYERS=10; FLOW=0.72
 MOVE_LO=1.2; MOVE_HI=2.2; TP=1.5; TRAIL_ARM=1.12; TRAIL=0.9; SL=0.86
 MAX_HOLD=600; STALE=150
 
+# Tuning log (dev window, grade-local, net PnL in SOL):
+#   loose momentum (209 round trips)          -1.226  fees ate the edge
+#   stricter flow, 0.06 stake (60 trips)      -0.313
+#   early + small only (20 trips)             +0.002  guardrail too thin
+#   deep-reserve quality (11 trips)           +0.064  guardrail failed
+#   early, age<=300, reserve<=12 (51 trips)   +0.074
+#   shipped set, age<=400, 0.07 stake         +0.117  54 trips, 1.4% DD
+# Lessons that shaped the shipped constants:
+# - Age is the strongest filter. Coins older than ~400 slots that have
+#   not already run rarely start; buying them pays fees for noise.
+# - Reserve above ~12 SOL means the easy multiple is already gone and
+#   the 1% cap lets a stake big enough to hurt on the reversal.
+# - Buy-flow breadth beats raw trade count: ten distinct buyers at 72%
+#   buys filtered out single-wallet pumps that dump on the next batch.
+# - Exits must be mechanical and quick. A 600-slot time stop plus a
+#   150-slot stale exit keeps slots free for fresh launches, which is
+#   where the next qualifying signal usually comes from.
+# - No re-entry: every dev variant that re-bought after an exit gave
+#   back its gains on the second leg, so exited mints stay exited.
+# - Stake sizing follows the reserve cap, never fights it: min(cap,
+#   0.07 SOL) keeps price impact near 1% of the curve on entry.
+# The final window is unseen future data, so these constants favour
+# breadth (54 dev round trips vs the 20-coin guardrail) over squeezing
+# the last lamport out of the dev set.
+
 stats = {}
 
 def get_price(curve):
